@@ -1,0 +1,54 @@
+{
+  "name": "Customer Email Auto-Response",
+  "nodes": [
+    {
+      "name": "Email Trigger",
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1,
+      "position": [200, 300],
+      "parameters": {
+        "labelIds": ["INBOX"]
+      }
+    },
+    {
+      "name": "Call Backend",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [500, 300],
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:8000/webhooks/n8n/customer-email",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-n8n-secret",
+              "value": "={{$env.N8N_TO_BACKEND_SECRET}}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"account_id\": \"{{$json.account_id || '001-ACME'}}\",\n  \"from_email\": \"{{$json.from || 'customer@example.com'}}\",\n  \"to_email\": \"sales@example.com\",\n  \"subject\": \"{{$json.subject || 'Customer Request'}}\",\n  \"body\": \"{{$json.text || $json.body || ''}}\",\n  \"tone\": \"professional\"\n}"
+      }
+    },
+    {
+      "name": "Send Reply",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2,
+      "position": [800, 300],
+      "parameters": {
+        "resource": "message",
+        "operation": "send"
+      }
+    }
+  ],
+  "connections": {
+    "Email Trigger": {
+      "main": [[{"node": "Call Backend", "type": "main", "index": 0}]]
+    },
+    "Call Backend": {
+      "main": [[{"node": "Send Reply", "type": "main", "index": 0}]]
+    }
+  }
+}
